@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Battle Your Demons — Whiteboard Tracker</title>
+<style>
+  :root{
+    --bg:#0b0e13;--card:#111622;--ink:#e9edf2;--muted:#8ea1b6;--line:#1f2738;--accent:#b08cff;--accent2:#78ffd6;--danger:#ff6b6b;--gold:#ffd66e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#0f1524 0%,#0b0e13 40%,#080a0f 100%);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  header{position:sticky;top:0;z-index:2;backdrop-filter:blur(8px);background:#0b0e13cc;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+  header h1{font-size:20px;margin:0;letter-spacing:.5px}
+  .wrap{display:grid;grid-template-columns:1.15fr .95fr;gap:16px;padding:16px;max-width:1200px;margin:0 auto}
+  .card{background:linear-gradient(180deg,#0e1422 0%,#0d1220 100%);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 1px #000 inset}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .col{display:flex;flex-direction:column;gap:10px}
+  .grow{flex:1}
+  .mono{font-family:ui-monospace,Consolas,Menlo,monospace}
+  .muted{color:var(--muted)}
+  .hush{opacity:.8}
+  button{border:1px solid #2a3144;background:#141b2b;color:var(--ink);padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:600}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.good{border-color:#254;box-shadow:0 0 0 1px #183 inset}
+  button.good:hover{outline:2px solid #1f6}
+  button.bad{border-color:#452;box-shadow:0 0 0 1px #311 inset}
+  button.bad:hover{outline:2px solid #f55}
+  button.ghost{background:transparent;border-color:#30384f}
+  input,select{background:#0e1422;border:1px solid #2a3144;color:var(--ink);border-radius:10px;padding:10px}
+  .statBoard{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .stat{background:#0b111d;border:1px solid #1a2235; border-radius:12px;padding:14px;text-align:center}
+  .stat .label{font-size:12px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+  .stat .value{font-size:42px;font-weight:800;line-height:1.1}
+  .bigName{font-size:22px;font-weight:800;letter-spacing:.3px}
+  .hpbar{height:14px;background:#0b0e13;border:1px solid #202636;border-radius:999px;overflow:hidden}
+  .hpbar>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+  .hpbar.bad>div{background:linear-gradient(90deg,#ff9f9f,var(--danger));}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .log{height:300px;overflow:auto;font-size:13px;line-height:1.45;background:#0e121b;border:1px solid #202636;border-radius:10px;padding:10px}
+  .log .ts{color:#7a8597}
+  .kbd{font-family:ui-monospace,Consolas,Menlo,monospace;background:#0007;padding:2px 6px;border:1px solid #333;border-radius:6px}
+  .center{text-align:center}
+  .toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#121826;border:1px solid #2a3144;color:#cfe9ff;padding:10px 14px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:.25s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .ribbon{position:fixed;right:10px;bottom:10px;font-size:12px;color:#9fb4ff}
+  .whiteboard{font-size:56px;font-weight:900;letter-spacing:1px}
+  .divider{height:1px;background:var(--line);margin:10px 0}
+  /* Cathedral Map */
+  .map{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .room{background:#0e1422;border:1px solid #24314a;border-radius:10px;padding:10px;text-align:center}
+  .room.locked{opacity:.45}
+  .room .name{font-weight:700}
+  .badge{display:inline-block;border:1px solid #2f3850;background:#11172a;padding:4px 8px;border-radius:999px;font-size:11px;color:#c8d6ff}
+  .ach{display:flex;align-items:center;gap:10px;border:1px dashed #2b3550;border-radius:10px;padding:8px}
+  .ach.done{border-style:solid;background:#0f1628}
+  .ach .dot{width:10px;height:10px;border-radius:999px;background:#3b4664}
+  .ach.done .dot{background:var(--gold)}
+  .shield{display:inline-flex;align-items:center;gap:6px}
+  .shield .dot{width:10px;height:10px;border-radius:999px;background:var(--accent2)}
+</style>
+</head>
+<body>
+  <header>
+    <h1>⛨ Cathedral Run — Battle Your Demons</h1>
+    <div class="row">
+      <button id="newMonster" class="ghost" title="Set custom monster">New Monster</button>
+      <button id="whiteboardToggle" class="ghost" title="Toggle large counters">Whiteboard</button>
+      <button id="exportBtn" class="ghost">Export</button>
+      <button id="importBtn" class="ghost">Import</button>
+      <button id="resetBtn" class="ghost">Reset</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="muted hush">Current Foe</div>
+          <div class="bigName" id="bossName">The Whispering Hunger</div>
+        </div>
+        <div class="row muted hush">
+          <div class="shield" title="Streak Shield charges absorb slip damage">
+            🛡️ Shield: <span id="shieldCharges" class="mono">0</span>
+          </div>
+          <div style="width:12px"></div>
+          Streak: <span id="streak" class="mono">0</span>
+        </div>
+      </div>
+
+      <div class="statBoard" style="margin-top:10px">
+        <div class="stat">
+          <div class="label">Monster HP</div>
+          <div id="bossHPVal" class="value">100</div>
+          <div class="hpbar" style="margin-top:8px"><div id="bossHPBar" style="width:100%"></div></div>
+        </div>
+        <div class="stat">
+          <div class="label">Your HP</div>
+          <div id="youHPVal" class="value">100</div>
+          <div class="hpbar bad" style="margin-top:8px"><div id="youHPBar" style="width:100%"></div></div>
+        </div>
+        <div class="stat">
+          <div class="label">Defeated</div>
+          <div id="kills" class="value">0</div>
+          <div class="muted" style="margin-top:6px">(total monsters)</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="cols">
+        <div class="card" style="background:#0f1420">
+          <div class="muted" style="margin-bottom:8px">Good Acts → damage to monster</div>
+          <div class="row">
+            <button class="good" data-act="good" data-val="1">Walk / Resist (+1)</button>
+            <button class="good" data-act="good" data-val="5">Workout / Great Choice (+5)</button>
+            <button class="good" data-act="good" data-val="10">Heroic Day (+10)</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <input id="customGood" type="number" placeholder="Custom +X" style="width:120px">
+            <button class="good" id="addGood">Apply</button>
+          </div>
+        </div>
+        <div class="card" style="background:#0f1420">
+          <div class="muted" style="margin-bottom:8px">Slips → damage to you</div>
+          <div class="row">
+            <button class="bad" data-act="bad" data-val="1">Minor Slip (-1)</button>
+            <button class="bad" data-act="bad" data-val="5">Binge / Skip (-5)</button>
+            <button class="bad" data-act="bad" data-val="10">Rough Night (-10)</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <input id="customBad" type="number" placeholder="Custom -X" style="width:120px">
+            <button class="bad" id="addBad">Apply</button>
+          </div>
+          <div class="muted hush" style="margin-top:6px">Streak Shield: earn 1 charge every <span class="mono" id="shieldThresholdText">5</span> consecutive good acts. Each charge absorbs up to <span class="mono" id="shieldPowerText">5</span> damage.</div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <button id="undoBtn" class="ghost" title="Z">Undo</button>
+        <div class="muted">Shortcuts: <span class="kbd">1/2/3</span> good, <span class="kbd">7/8/9</span> bad, <span class="kbd">Z</span> undo, <span class="kbd">N</span> new monster</div>
+      </div>
+
+      <div id="whiteboardRow" class="row center" style="display:none;margin-top:8px">
+        <div class="grow whiteboard mono" id="wbBoss">Monster: 100</div>
+        <div class="grow whiteboard mono" id="wbYou">You: 100</div>
+      </div>
+    </section>
+
+    <section class="col">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <div class="muted">Cathedral Map</div>
+          <span class="badge" id="weekBadge">Week Boss: —</span>
+        </div>
+        <div class="map" id="map"></div>
+      </div>
+
+      <div class="card">
+        <div class="muted" style="margin-bottom:8px">Achievements</div>
+        <div id="achs" class="col"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <div class="muted">Activity Log</div>
+          <div class="row">
+            <select id="noteType">
+              <option value="">(optional tag)</option>
+              <option>walk</option>
+              <option>no-binge</option>
+              <option>hydration</option>
+              <option>sleep</option>
+            </select>
+            <input id="noteText" placeholder="Add a note (what happened?)" style="width:220px"/>
+            <button id="noteBtn" class="ghost">Add note</button>
+          </div>
+        </div>
+        <div id="log" class="log mono"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Saved</div>
+  <div class="ribbon">Local save • nothing leaves your browser</div>
+
+<script>
+(function(){
+  const $ = sel => document.querySelector(sel);
+  const logEl = $('#log');
+
+  // ===== Settings (tweakables) =====
+  const SETTINGS = {
+    SHIELD_THRESHOLD: 5,   // consecutive good acts to earn one shield charge
+    SHIELD_POWER: 5,       // each charge absorbs up to this much slip damage
+    ROOMS: [
+      {id:'nave', name:'Nave', goalKills:0},
+      {id:'reliquary', name:'Reliquary', goalKills:3},
+      {id:'machine', name:'Hall of the Machine', goalKills:7},
+      {id:'cloister', name:'Cloister', goalKills:12},
+      {id:'belfry', name:'Belfry', goalKills:18}
+    ],
+    START_BOSS_HP: 100,
+    BOSS_HP_GROWTH: 1.10,
+    WEEKLY_HP_BASE: 200,
+    WEEKLY_HP_PER_ROOM: 50
+  };
+
+  // ===== Game State =====
+  const state = {
+    bossName: 'The Whispering Hunger',
+    bossHP: SETTINGS.START_BOSS_HP,
+    bossMax: SETTINGS.START_BOSS_HP,
+    youHP: 100,
+    youMax: 100,
+    kills: 0,
+    streak: 0,
+    shield: 0,
+    actions: [], // for undo
+    log: [], // {ts,msg}
+    map: { currentRoom: 0 },
+    weekly: { key: weekKey(new Date()), name:'', hp: 0, defeated:false },
+    ach: { // achievement flags / counters
+      firstBlood:false,
+      sevenStreak:false,
+      vanquisher5:false,
+      walker5:0, // counter for walk notes
+      weeklyVictor:false
+    }
+  };
+
+  // ===== Storage =====
+  const store = {
+    save(){ localStorage.setItem('demon_save_v2', JSON.stringify(state)); toast('Saved'); },
+    load(){ const raw = localStorage.getItem('demon_save_v2'); if(!raw) return; try{ const s=JSON.parse(raw); Object.assign(state,s);}catch(e){} }
+  };
+
+  function clamp(n,min,max){ return Math.max(min, Math.min(max, n)); }
+  function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), 1200); }
+  function pushLog(msg){ state.log.unshift({ts:Date.now(), msg}); renderLog(); }
+  function renderLog(){ logEl.innerHTML = state.log.map(e => `<div><span class="ts">${new Date(e.ts).toLocaleString()}</span> — ${e.msg}</div>`).join(''); }
+
+  function randomName(){
+    const A = ['Whispering','Gnawing','Hollow','Iron‑Crowned','Starved','Copper','Ashen','Gilded','Silent','Howling'];
+    const B = ['Hunger','Doubt','Machine','Specter','Reliquary','Storm','Shadow','Judge','Thorn','Oath'];
+    return `The ${A[Math.floor(Math.random()*A.length)]} ${B[Math.floor(Math.random()*B.length)]}`;
+  }
+
+  function weekKey(d){
+    // ISO week key YYYY-WW
+    const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    // Thursday in current week decides the year.
+    date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay()||7));
+    const yearStart = new Date(Date.UTC(date.getUTCFullYear(),0,1));
+    const weekNo = Math.ceil((((date - yearStart) / 86400000) + 1)/7);
+    return `${date.getUTCFullYear()}-W${String(weekNo).padStart(2,'0')}`;
+  }
+
+  function ensureWeeklyBoss(){
+    const key = weekKey(new Date());
+    if(state.weekly.key !== key){
+      state.weekly.key = key;
+      state.weekly.defeated = false;
+      state.weekly.name = `The Weekly ${['Specter','Trial','Warden','Omen'][Math.floor(Math.random()*4)]}`;
+      const roomsCleared = state.map.currentRoom;
+      const hp = SETTINGS.WEEKLY_HP_BASE + roomsCleared*SETTINGS.WEEKLY_HP_PER_ROOM;
+      state.weekly.hp = hp;
+      pushLog(`📜 A Weekly Boss emerges: ${state.weekly.name} (HP ${hp})`);
+    }
+    $('#weekBadge').textContent = `Week ${state.weekly.key} • ${state.weekly.defeated? 'Defeated ✅' : 'Alive'}`;
+  }
+
+  function checkAchievements(evt){
+    if(evt==='good' && !state.ach.firstBlood){ state.ach.firstBlood=true; award('First Blood','Your first strike against a demon.'); }
+    if(state.streak>=7 && !state.ach.sevenStreak){ state.ach.sevenStreak=true; award('Seven Without Slip','Hold steady for 7 consecutive good acts.'); }
+    if(state.kills>=5 && !state.ach.vanquisher5){ state.ach.vanquisher5=true; award('Vanquisher V','Defeat 5 monsters.'); }
+    renderAchs();
+  }
+
+  function award(title,desc){ pushLog(`🏅 Achievement: ${title} — ${desc}`); }
+
+  function renderAchs(){
+    const list = [
+      {key:'firstBlood', title:'First Blood', desc:'Land your first good act.'},
+      {key:'sevenStreak', title:'Seven Without Slip', desc:'7 consecutive good acts.'},
+      {key:'vanquisher5', title:'Vanquisher V', desc:'Defeat 5 monsters.'},
+      {key:'walker5', title:'Cathedral Walker', desc:'Log 5 × [walk] notes.'},
+      {key:'weeklyVictor', title:'Weekly Victor', desc:'Defeat the Weekly Boss.'}
+    ];
+    const container = $('#achs');
+    container.innerHTML = '';
+    for(const a of list){
+      const done = a.key==='walker5' ? (state.ach.walker5>=5) : !!state.ach[a.key];
+      const div = document.createElement('div');
+      div.className = 'ach' + (done?' done':'');
+      div.innerHTML = `<div class="dot"></div><div><div><strong>${a.title}</strong>${done?' ✅':''}</div><div class="muted">${a.desc}</div></div>`;
+      container.appendChild(div);
+    }
+  }
+
+  function renderMap(){
+    const mapEl = $('#map'); mapEl.innerHTML='';
+    SETTINGS.ROOMS.forEach((r,i)=>{
+      const unlocked = state.kills >= r.goalKills;
+      if(unlocked && i>state.map.currentRoom) state.map.currentRoom = i; // auto-progress to furthest cleared
+      const div = document.createElement('div');
+      div.className = 'room' + (unlocked?'':' locked');
+      div.innerHTML = `<div class="name">${r.name}</div><div class="muted">Goal: ${r.goalKills} kills</div>`;
+      if(unlocked){
+        const badge = document.createElement('div');
+        badge.className='badge';
+        badge.textContent = i===state.map.currentRoom ? 'Current' : 'Cleared';
+        div.appendChild(badge);
+      }
+      mapEl.appendChild(div);
+    });
+  }
+
+  function render(){
+    $('#bossName').textContent = state.bossName;
+    $('#bossHPVal').textContent = state.bossHP;
+    $('#youHPVal').textContent = state.youHP;
+    $('#kills').textContent = state.kills;
+    $('#streak').textContent = state.streak;
+    $('#shieldCharges').textContent = state.shield;
+
+    const bPct = (state.bossHP/state.bossMax)*100; $('#bossHPBar').style.width = Math.max(0,bPct)+'%';
+    const yPct = (state.youHP/state.youMax)*100; $('#youHPBar').style.width = Math.max(0,yPct)+'%';
+
+    $('#wbBoss').textContent = `Monster: ${state.bossHP}`;
+    $('#wbYou').textContent = `You: ${state.youHP}`;
+
+    $('#shieldThresholdText').textContent = SETTINGS.SHIELD_THRESHOLD;
+    $('#shieldPowerText').textContent = SETTINGS.SHIELD_POWER;
+
+    renderMap(); renderAchs(); ensureWeeklyBoss();
+  }
+
+  function snapshot(){ return JSON.stringify({bossHP:state.bossHP,youHP:state.youHP,streak:state.streak,kills:state.kills,shield:state.shield,bossMax:state.bossMax,bossName:state.bossName,weekly:state.weekly}); }
+
+  function act(kind, val){
+    if(val<=0) return;
+    state.actions.unshift(snapshot()); if(state.actions.length>100) state.actions.pop();
+
+    if(kind==='good'){
+      const before = state.bossHP;
+      state.bossHP = clamp(state.bossHP - val, 0, state.bossMax);
+      state.streak += 1;
+      // award shield on thresholds
+      if(state.streak % SETTINGS.SHIELD_THRESHOLD === 0){ state.shield += 1; pushLog('🛡️ Streak Shield +1 (charge earned)'); }
+      pushLog(`GOOD: -${val} to ${state.bossName} (${before}→${state.bossHP})`);
+      if(state.bossHP<=0){
+        state.kills += 1;
+        pushLog(`✅ ${state.bossName} defeated!`);
+        // check weekly boss
+        if(!state.weekly.defeated && state.weekly.name && state.bossName===state.weekly.name){
+          state.weekly.defeated = true; state.ach.weeklyVictor = true; award('Weekly Victor','You felled the Weekly Boss.');
+        }
+        // auto-spawn next with growth
+        const newMax = Math.round(state.bossMax * SETTINGS.BOSS_HP_GROWTH + 5);
+        state.bossMax = newMax; state.bossHP = newMax; state.bossName = randomName();
+        pushLog(`A new foe appears: ${state.bossName} (HP ${state.bossMax})`);
+      }
+      checkAchievements('good');
+    } else if(kind==='bad'){
+      let dmg = val;
+      if(state.shield>0){
+        const absorbed = Math.min(SETTINGS.SHIELD_POWER, dmg);
+        dmg -= absorbed; state.shield -= 1;
+        pushLog(`🛡️ Shield absorbed ${absorbed} damage (${state.shield} charge${state.shield===1?'':'s'} left)`);
+      }
+      if(dmg>0){
+        const before = state.youHP;
+        state.youHP = clamp(state.youHP - dmg, 0, state.youMax);
+        pushLog(`SLIP: -${dmg} to YOU (${before}→${state.youHP})`);
+      } else {
+        pushLog('SLIP negated. You held the line.');
+      }
+      state.streak = 0; // reset streak on any slip (even if negated we already consumed a shield)
+      if(state.youHP<=0){ pushLog('💥 You were overwhelmed. Taking a breath… Your HP fully restores.'); state.youHP = state.youMax; }
+    }
+
+    render(); store.save();
+  }
+
+  function newMonsterFlow(){
+    const name = prompt('Monster name?', state.bossName);
+    if(name===null) return;
+    let hp = parseInt(prompt('Max HP?', state.bossMax),10);
+    if(!isFinite(hp) || hp<=0) hp = SETTINGS.START_BOSS_HP;
+    state.bossName = name.trim() || state.bossName;
+    state.bossMax = hp; state.bossHP = hp;
+    pushLog(`🎯 New target: ${state.bossName} (HP ${hp})`);
+    render(); store.save();
+  }
+
+  function spawnWeeklyBoss(){
+    ensureWeeklyBoss();
+    if(state.weekly.defeated){ pushLog('Weekly Boss already defeated.'); return; }
+    state.actions.unshift(snapshot());
+    state.bossName = state.weekly.name || 'The Weekly Trial';
+    state.bossMax = state.weekly.hp || (SETTINGS.WEEKLY_HP_BASE);
+    state.bossHP = state.bossMax;
+    pushLog(`⚔️ You challenge ${state.bossName}!`);
+    render(); store.save();
+  }
+
+  function undo(){
+    const snap = state.actions.shift(); if(!snap) return;
+    const prev = JSON.parse(snap);
+    Object.assign(state, {...state, ...prev});
+    pushLog('↩️ Undo last action');
+    render(); store.save();
+  }
+
+  // ===== Wire UI =====
+  document.body.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button'); if(!btn) return;
+    if(btn.dataset.act==='good') act('good', +btn.dataset.val);
+    if(btn.dataset.act==='bad') act('bad', +btn.dataset.val);
+  });
+  $('#addGood').onclick = ()=>{ const v = +$('#customGood').value; if(v>0) act('good', v); };
+  $('#addBad').onclick  = ()=>{ const v = +$('#customBad').value; if(v>0) act('bad', v); };
+  $('#undoBtn').onclick = undo;
+  $('#newMonster').onclick = newMonsterFlow;
+  $('#whiteboardToggle').onclick = ()=>{ const row = $('#whiteboardRow'); row.style.display = row.style.display==='none' ? 'flex' : 'none'; };
+  $('#exportBtn').onclick = ()=>{ const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'demons_save.json'; a.click(); };
+  $('#importBtn').onclick = ()=>{ const inp = document.createElement('input'); inp.type='file'; inp.accept='.json,application/json'; inp.onchange = ()=>{ const f = inp.files[0]; if(!f) return; const r = new FileReader(); r.onload = ()=>{ try{ const s=JSON.parse(r.result); Object.assign(state,s); render(); renderLog(); store.save(); toast('Imported'); }catch(e){ toast('Import failed'); } }; r.readAsText(f); }; inp.click(); };
+  $('#resetBtn').onclick = ()=>{ if(!confirm('Reset everything?')) return; localStorage.removeItem('demon_save_v2'); location.reload(); };
+
+  // Right-click on week badge to spawn the weekly boss
+  $('#weekBadge').addEventListener('contextmenu', (e)=>{ e.preventDefault(); spawnWeeklyBoss(); });
+
+  // Notes
+  $('#noteBtn').onclick = ()=>{
+    const tag = $('#noteType').value; const txt = $('#noteText').value.trim(); if(!txt && !tag) return;
+    pushLog(`📝 ${tag?`[${tag}] `:''}${txt||''}`); if(tag==='walk'){ state.ach.walker5 += 1; renderAchs(); }
+    $('#noteText').value=''; store.save();
+  };
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e)=>{
+    if(e.target.matches('input, textarea')) return; const k = e.key;
+    if(k==='1') act('good',1); if(k==='2') act('good',5); if(k==='3') act('good',10);
+    if(k==='7') act('bad',1);  if(k==='8') act('bad',5);  if(k==='9') act('bad',10);
+    if(k==='z' || k==='Z') undo(); if(k==='n' || k==='N') newMonsterFlow();
+    if(k==='w' || k==='W') spawnWeeklyBoss();
+  });
+
+  // ===== Init =====
+  (function init(){ store.load(); ensureWeeklyBoss(); render(); renderLog(); })();
+})();
+</script>
+</body>
+</html>
